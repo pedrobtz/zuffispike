@@ -12,8 +12,9 @@ Authors@R: c(
   )
 Description: Stage 0 of 'zuffi' (its roadmap's spike). Vendors 'libffi'
     3.8.2 for x86-64 and aarch64, built from checked-in configuration
-    headers with no configure step, and probes closures, call overhead
-    and 128-bit integers on every leg. Not for release.
+    headers with no configure step, and probes closures, call overhead,
+    128-bit integers and 'c2mir' as a header preprocessor on every leg.
+    Not for release.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

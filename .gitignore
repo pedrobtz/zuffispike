@@ -53,3 +53,7 @@ spike-results.md
 
 # cargo output of the UniFFI fixture crate
 tools/uniffi-fixture/target/
+
+# The Q4 tool built by tools/c2mir/build.sh
+tools/c2mir/c2mir-pp
+tools/c2mir/c2mir-pp.exe

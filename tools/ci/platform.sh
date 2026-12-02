@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: tools/ci/platform.sh <macos|windows|ubuntu|container>
-# Installs the spike and writes one leg's report (Q2, Q3, Q6, Q7) as
+# Installs the spike and writes one leg's report (Q2 to Q7) as
 # Markdown to $GITHUB_STEP_SUMMARY and to spike-results.md.
 set -uo pipefail
 os=${1:?os}
@@ -113,6 +113,26 @@ if [ "$inst" = 0 ]; then
   } >> "$out"
   echo "::endgroup::"
 
+  echo "::group::c2mir and the three headers (Q4)"
+  # Headers: the -dev packages, Homebrew, or MSYS2's pacman on Windows
+  # when Rtools has none (q4.R records where each was found).
+  case "$os" in
+    ubuntu) sudo apt-get install -y -qq libsqlite3-dev libzstd-dev libuv1-dev >/dev/null ;;
+    macos) brew install --quiet sqlite zstd libuv >/dev/null 2>&1 || true ;;
+    windows)
+      if [ -x /c/msys64/usr/bin/pacman ]; then
+        /c/msys64/usr/bin/pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-sqlite3 \
+          mingw-w64-ucrt-x86_64-zstd mingw-w64-ucrt-x86_64-libuv 2>&1 | tail -3
+      fi ;;
+  esac
+  exe=""; [ "$os" = windows ] && exe=.exe
+  c2m="$here/tools/c2mir/c2mir-pp$exe"
+  if bash tools/c2mir/build.sh "$c2m" 2>&1 | tee "$tmp/c2mir-build.log" | tail -5 && [ -f "$c2m" ]; then
+    command -v cygpath >/dev/null && c2m=$(cygpath -m "$c2m")
+    export ZUFFISPIKE_C2MIR_PP="$c2m"
+  fi
+  echo "::endgroup::"
+
   echo "::group::Tests"
   "$Rscript" -e 'testthat::test_local(stop_on_failure = FALSE)' 2>&1 | tail -40 | tee "$tmp/tests.log"
   echo "::endgroup::"
@@ -128,6 +148,24 @@ if [ "$inst" = 0 ]; then
   echo "::group::Report"
   "$Rscript" inst/bench/run.R "$tmp/report.md"
   cat "$tmp/report.md" >> "$out"
+  echo "::endgroup::"
+
+  echo "::group::Q4 report"
+  if [ -n "${ZUFFISPIKE_C2MIR_PP:-}" ]; then
+    "$Rscript" inst/bench/q4.R "$tmp/q4.md" "$tmp/q4-details" 2>&1 | tail -20
+    cat "$tmp/q4.md" >> "$out"
+  else
+    {
+      echo "### Q4 c2mir as a preprocessor"
+      echo
+      echo "- c2mir-pp: **build FAILED**"
+      echo
+      echo '```'
+      grep -E 'error|Error' "$tmp/c2mir-build.log" | head -15
+      echo '```'
+      echo
+    } >> "$out"
+  fi
   echo "::endgroup::"
 fi
 

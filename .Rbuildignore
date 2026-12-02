@@ -18,3 +18,4 @@
 ^RESULTS\.md$
 ^tools/uniffi-fixture$
 ^spike-results\.md$
+^tools/c2mir$

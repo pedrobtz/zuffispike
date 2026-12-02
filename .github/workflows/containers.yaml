@@ -1,4 +1,4 @@
-# Q2, Q3, Q6, Q7 in the r-devel Linux containers r-cmd-check builds in
+# Q2 to Q7 in the r-devel Linux containers r-cmd-check builds in
 # (Q1), and once more with /tmp mounted noexec (Q3, design §4.9).
 # The spike's own workflow: r-actions has no per-container script runner.
 on:
@@ -35,8 +35,9 @@ jobs:
       SPIKE_LEG: "linux x86-64, r-devel ${{ matrix.image }}${{ matrix.note || '' }}"
     steps:
       - uses: actions/checkout@v6
-      # fs 2.1.0, a testthat dependency, needs the system libuv.
+      # fs 2.1.0, a testthat dependency, needs the system libuv; Q4 needs the
+      # sqlite3, zstd and libuv headers.
       - name: System libraries
-        run: apt-get update -qq && apt-get install -y -qq libuv1-dev pkg-config
+        run: apt-get update -qq && apt-get install -y -qq libuv1-dev pkg-config libsqlite3-dev libzstd-dev
       - name: Spike
         run: bash tools/ci/platform.sh container
