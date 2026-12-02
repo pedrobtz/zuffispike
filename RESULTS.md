@@ -106,9 +106,13 @@ against `sort()`.
   each app's own R process (`.Platform$GUI` `"AQUA"` and `"RStudio"`),
   as in `Rscript`. R, R.app and RStudio's `rsession` all run under the
   hardened runtime with `allow-jit` and `disable-library-validation`.
-  Since all three hosts have `allow-jit`, this does not show a host
-  without it; libffi's trampoline table maps prebuilt pages rather than
-  JIT memory, so such a host should work, but that is untested.
+- **Without `allow-jit`**, on the same M1: a copy of R's executable,
+  re-signed ad hoc with the hardened runtime and only
+  `disable-library-validation`, passes the closure, `qsort()` and
+  `__int128` probes. libffi's trampoline table needs no JIT entitlement.
+  Signed with no entitlements at all, the copy never starts: dyld refuses
+  `libR.dylib` (different Team IDs) before any libffi code runs. That is
+  a condition on any host of R, not on zuffi.
 - Not verified: SELinux in enforcing mode.
 
 ## Q6. Call overhead, `double f(double)`
