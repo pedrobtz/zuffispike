@@ -19,6 +19,7 @@ requests; the decision waits for them.
 | macOS arm64 | macos-latest (M1, virtual) | Apple clang 21.0.0 |
 | macOS x86-64 | macos-15-intel (i7-8700B) | Apple clang 17.0.0 |
 | macOS x86-64, local | i5-8500B | Apple clang 17.0.0 |
+| macOS arm64, local | M1, macOS 27.2.1; Rscript, R.app 1.84, RStudio 2026.10.1 | Apple clang 21.0.0 |
 | Windows x86-64 | windows-latest (EPYC) | Rtools gcc 14.3.0 |
 | Linux x86-64 | ubuntu-latest (Xeon 6975P-C) | gcc 15.2.0 |
 | Linux aarch64 | ubuntu-24.04-arm (Neoverse-N2) | gcc 13.3.0 |
@@ -100,8 +101,15 @@ against `sort()`.
 - `/tmp` mounted noexec: passes; static trampolines never touch it.
 - macOS R (CRAN build) is signed with the hardened runtime and
   `com.apple.security.cs.allow-jit` on both architectures.
-- Not verified: R.app and RStudio (to be run by hand on an M1), and
-  SELinux in enforcing mode.
+- **R.app and RStudio on an M1** (macOS 27.2.1, R 4.6.2, commit
+  `546ca79`): the closure, `qsort()` and `__int128` probes pass inside
+  each app's own R process (`.Platform$GUI` `"AQUA"` and `"RStudio"`),
+  as in `Rscript`. R, R.app and RStudio's `rsession` all run under the
+  hardened runtime with `allow-jit` and `disable-library-validation`.
+  Since all three hosts have `allow-jit`, this does not show a host
+  without it; libffi's trampoline table maps prebuilt pages rather than
+  JIT memory, so such a host should work, but that is untested.
+- Not verified: SELinux in enforcing mode.
 
 ## Q6. Call overhead, `double f(double)`
 
@@ -112,6 +120,7 @@ direct `.Call` (design §9: under 1 µs, within 3×).
 | leg | direct, C | `ffi_call`, C | plan, C | direct, R | `ffi_call`, R | plan, R |
 | --- | --- | --- | --- | --- | --- | --- |
 | macOS arm64 | 1.5 | 13.3 | 17.6 | 329 | 310 (0.94×) | 305 (0.93×) |
+| macOS arm64, M1 local | 1.7 | 14.3 | 16.9 | 284 | 297 (1.05×) | 299 (1.05×) |
 | macOS x86-64 | 2.9 | 34.7 | 12.3 | 375 | 469 (1.25×) | 545 (1.45×) |
 | Windows x86-64 | 2.0 | 11.0 | 11.0 | 300 | 330 (1.10×) | 330 (1.10×) |
 | Linux x86-64 | 2.4 | 17.9 | 6.8 | 204 | 233 (1.14×) | 213 (1.04×) |
