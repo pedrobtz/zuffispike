@@ -1,14 +1,23 @@
 Package: zuffispike
-Title: What the Package Does (One Line, Title Case)
+Title: Throwaway Spike of 'libffi' from R
 Version: 0.0.0.9000
-Authors@R: 
-    person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
-Description: What the package does (one paragraph).
+Authors@R: c(
+    person("Pedro", "Baltazar", , "pedrobtz@gmail.com", role = c("aut", "cre")),
+    person("Anthony", "Green", role = "cph",
+           comment = "Author of the vendored libffi"),
+    person("Red Hat, Inc.", role = "cph",
+           comment = "Copyright holder of the vendored libffi"),
+    person("libffi contributors", role = "cph",
+           comment = "See src/libffi/LICENSE")
+  )
+Description: Stage 0 of 'zuffi' (its roadmap's spike). Vendors 'libffi'
+    3.8.2 for x86-64 and aarch64, built from checked-in configuration
+    headers with no configure step, and probes closures, call overhead
+    and 128-bit integers on every leg. Not for release.
 License: MIT + file LICENSE
-Config/roxygen2/version: 8.1.1
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.1
 Suggests: 
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-URL: https://pedrobtz.github.io/zuffispike/

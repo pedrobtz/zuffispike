@@ -1,0 +1,39 @@
+# Q2, Q3, Q6, Q7 in the r-devel Linux containers r-cmd-check builds in
+# (Q1), and once more with /tmp mounted noexec (Q3, design §4.9).
+# The spike's own workflow: r-actions has no per-container script runner.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+name: containers
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: clang23
+          - image: ubuntu-clang
+          - image: ubuntu-gcc16
+          - image: ubuntu-gcc16
+            options: --tmpfs /tmp:rw,noexec,nosuid
+            note: ", /tmp noexec"
+    container:
+      image: ghcr.io/r-hub/containers/${{ matrix.image }}:latest
+      options: ${{ matrix.options || '' }}
+    env:
+      SPIKE_LEG: "linux x86-64, r-devel ${{ matrix.image }}${{ matrix.note || '' }}"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Spike
+        run: bash tools/ci/platform.sh container

@@ -2,7 +2,7 @@
 "_PACKAGE"
 
 ## usethis namespace: start
-#' @useDynLib zuffispike, .registration = TRUE
+#' @useDynLib zuffispike, .registration = TRUE, .fixes = "C_"
 ## usethis namespace: end
 
 ## mockable bindings: start
