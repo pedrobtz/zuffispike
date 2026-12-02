@@ -88,7 +88,7 @@ if [ "$inst" = 0 ]; then
   echo "::group::UniFFI fixture (Q5)"
   cargo_v=$(cargo --version 2>/dev/null || echo none)
   rustc_v=$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')
-  fixture=not built
+  fixture="not built: no cargo"
   if [ "$cargo_v" != none ]; then
     if (cd tools/uniffi-fixture && cargo build --release --locked) 2>&1 | tee "$tmp/cargo.log" | tail -5; then
       for f in libzuffi_fixture.so libzuffi_fixture.dylib zuffi_fixture.dll; do
