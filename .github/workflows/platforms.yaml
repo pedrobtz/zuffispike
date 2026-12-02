@@ -1,0 +1,27 @@
+# Q2, Q3, Q6, Q7 on each runner. Results go to the job summary.
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: JSON array of runners
+        default: '["macos-latest", "macos-15-intel", "windows-latest", "ubuntu-latest", "ubuntu-24.04-arm"]'
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+name: platforms
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  platforms:
+    uses: pedrobtz/r-actions/.github/workflows/platforms.yml@v1
+    with:
+      profile: full
+      skip-docs-only: false
+      r-dependencies: true
+      timeout-minutes: 45
+      os: ${{ inputs.os || '["macos-latest", "macos-15-intel", "windows-latest", "ubuntu-latest", "ubuntu-24.04-arm"]' }}

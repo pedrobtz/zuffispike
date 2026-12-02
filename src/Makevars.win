@@ -1,0 +1,23 @@
+# libffi built from checked-in configuration headers and explicit rules,
+# with no configure step (zuffi design §4.8; spike question 1). R has no
+# suffix rule for .S, hence the three rules below; the .S files sit in
+# src/asm/ because R CMD check warns about .S at the top of src/.
+PKG_CPPFLAGS = -Ilibffi-config -Ilibffi/include
+PKG_CFLAGS = $(C_VISIBILITY)
+
+LIBFFI = libffi/src/prep_cif.o libffi/src/types.o libffi/src/raw_api.o \
+  libffi/src/closures.o libffi/src/tramp.o \
+  target_x86_64.o target_x86_win64.o target_aarch64.o \
+  asm/x86_unix64.o asm/x86_win64.o asm/aarch64.o
+
+OBJECTS = init.o spike.o fixture.o $(LIBFFI)
+
+# The first rule is make's default target: keep it the shared object.
+all: $(SHLIB)
+
+asm/x86_unix64.o: asm/x86_unix64.S
+	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c asm/x86_unix64.S -o $@
+asm/x86_win64.o: asm/x86_win64.S
+	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c asm/x86_win64.S -o $@
+asm/aarch64.o: asm/aarch64.S
+	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c asm/aarch64.S -o $@
