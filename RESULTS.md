@@ -8,11 +8,11 @@ pull request #1, commit `7965175`: R-CMD-check (r-actions
 46865390754) and containers (the r-devel images, same script; run
 46865390315). Each leg's raw report is in its job summary.
 
-Questions 1, 2, 3, 5, 6 and 7 are answered. Question 5 ran on pull
-request #3, commit `6799d5d` (R-CMD-check run 46890714971, platforms
-run 46890714978, containers run 46890714849). **Still open: question 4
-(`c2mir` preprocessing)**, in a later pull request; the decision waits
-for it.
+All seven questions are answered. Question 5 ran on pull request #3,
+commit `6799d5d` (R-CMD-check run 46890714971, platforms run
+46890714978, containers run 46890714849). Question 4 ran on pull
+request #4, commit `85f8f9d` (platforms run 46921256547, containers run
+46921255313, R-CMD-check run 46921256146).
 
 ## Legs
 
@@ -117,6 +117,42 @@ against `sort()`.
   a condition on any host of R, not on zuffi.
 - Not verified: SELinux in enforcing mode.
 
+## Q4. `c2mir` as `ffi_include()`'s preprocessor
+
+**Yes on Linux and macOS; no on Windows for any header that reaches
+`<windows.h>`.** `tools/c2mir/` builds upstream MIR at `dc2c763f` (the
+commit `zumir` 0.1.0 forks from), unpatched, with file includes on, as
+a standalone preprocess-only tool outside the package. `R/q4.R` holds a
+prototype declaration parser and compares the type table from c2mir's
+output with the one from `cc -E` (the oracle). "c2mir+G" also defines
+`__GNUC__` (design §14 Q7).
+
+<!-- markdownlint-disable MD013 -->
+| leg | `sqlite3.h` | `zstd.h` | `uv.h` (c2mir / +G) | library type table vs cc | packed check fires (true) | layout attributes lost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Linux x86-64 (runner and all containers) | equal | equal | yes / yes | equal | 0 | plain: 5 (`tcp_ao_*` lose `aligned(8)`, unseen by the check); +G: 0 |
+| Linux aarch64 | equal | equal | yes / yes | equal | 0 | 0 |
+| macOS arm64 and x86-64 | equal | equal | yes / yes | `uv_sem_t` is `sem_t`, not `semaphore_t` | 3 (2): `fcntl.h`, `in.h`; `dirent.h` false | 5 `#pragma pack(4)` structs, all caught |
+| Windows x86-64 (Rtools gcc 14 headers) | equal | equal | **no / no** | n/a | n/a | n/a |
+<!-- markdownlint-enable MD013 -->
+
+- **Windows**: mingw's `<windows.h>` is written for gcc. Without
+  `__GNUC__`, `vadefs.h` stops at `#error VARARGS not implemented for
+  this compiler`; with it, `intrin-impl.h`'s `#if __INTRINSIC_PROLOG()`
+  expands to `defined`, which gcc accepts and c2mir rejects; then
+  `winnt.h` includes gcc's private `x86intrin.h`. Empty stub headers do
+  not get through. With its built-in search only, c2mir has no include
+  directories on Windows.
+- **macOS**: c2mir does not define `__MACH__`, so `uv/darwin.h` skips
+  `<mach/mach.h>` and `uv_sem_t` changes type. c2mir drops `#pragma
+  pack`; design §4.3's check catches every struct it affects, with one
+  false alarm.
+- **`__GNUC__` (Q7 of the design)**: defining it fixes the Linux
+  `aligned(8)` loss and narrows system-header differences, breaks
+  nothing, and neither restores `#pragma pack` nor rescues Windows.
+- **Parser**: 0 parse errors on every leg for both preprocessors; it is
+  a loose prototype (enumerator values compared as text).
+
 ## Q5. UniFFI from R, by hand
 
 **Yes, on every leg with cargo.** `tools/uniffi-fixture` is a UniFFI
@@ -208,12 +244,18 @@ Per the decision table, `__int128` by value is refused on Windows.
 
 ## Decision
 
-Pending question 4. From questions 1, 2, 3, 5, 6 and 7:
+Recorded in zuffi's design §12 (2026-12-02):
 
 - **Q1, Q2**: first row, with the findings above as zuffi Stage 2 work:
   the two patches, the `abort` remap for C and assembly, `src/asm/`, and
   a Windows `.def` file.
 - **Q3**: callbacks ship on every platform.
+- **Q4**: row 4 applies in part. `ffi_include()` uses `c2mir` on
+  Linux and macOS, with `__GNUC__` defined; Windows uses the system
+  preprocessor, so a header that reaches `<windows.h>` needs Rtools
+  there, and says so in a classed error. `zumir` is asked to keep
+  `#pragma pack` lines and to define `__MACH__` on Apple. The packed
+  check also looks for `aligned`.
 - **Q5**: the Rust path stays: Stages 5 and 6 go ahead as designed,
   with tests that need cargo skipped where it is missing.
 - **Q6**: design §9's first two rows are met with plain `ffi_call()`.
