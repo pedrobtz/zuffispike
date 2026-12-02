@@ -29,8 +29,11 @@ library(zuffispike)
 
 lines <- character()
 add <- function(...) lines <<- c(lines, paste0(...))
+# c2mir writes "file:line:col: warning -- ..." for a warning and
+# "file:line:col: ..." for an error; cc writes "error:".
+err_lines <- function(m) m[nzchar(m) & !grepl("warning", m) & !grepl("^In file included|^ +|^[0-9]+ (error|warning)", m)]
 first_err <- function(r) {
-  e <- grep("error", r$messages, value = TRUE)
+  e <- err_lines(r$messages)
   if (length(e)) e[1] else paste0("exit status ", r$status, ", no error line")
 }
 md_escape <- function(x) gsub("|", "\\|", x, fixed = TRUE)
@@ -164,7 +167,7 @@ for (h in headers[!is.na(found)]) {
     tab <- tabs[[m]]
     row <- list(header = h, mode = m, ok = r$ok, lines = length(r$text),
                 warnings = sum(grepl("warning", r$messages)),
-                errors_pp = if (r$ok) 0L else sum(grepl("error", r$messages)),
+                errors_pp = if (r$ok) 0L else length(err_lines(r$messages)),
                 first_error = if (r$ok) "" else first_err(r))
     if (!is.null(tab)) {
       tgt <- is_target(tab$file)
@@ -250,7 +253,7 @@ for (h in headers[!is.na(found)]) {
       dadd("")
       dadd("```")
       dadd("exit status ", r$status)
-      e <- grep("error", r$messages, value = TRUE)
+      e <- err_lines(r$messages)
       if (!length(e)) e <- c("(no error line; the last messages:)", tail(r$messages, 6))
       for (x in head(e, 8)) dadd(x)
       dadd("```")
@@ -262,7 +265,7 @@ for (h in headers[!is.na(found)]) {
                                     ok = bare$ok, lines = length(bare$text),
                                     warnings = sum(grepl("warning", bare$messages)),
                                     errors_pp = if (bare$ok) 0L else sum(grepl("error", bare$messages)),
-                                    first_error = if (bare$ok) "" else grep("error", bare$messages, value = TRUE)[1])
+                                    first_error = if (bare$ok) "" else first_err(bare))
 }
 
 g <- function(x, k) if (is.null(x[[k]])) "" else format(x[[k]])
