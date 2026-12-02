@@ -29,6 +29,10 @@ library(zuffispike)
 
 lines <- character()
 add <- function(...) lines <<- c(lines, paste0(...))
+first_err <- function(r) {
+  e <- grep("error", r$messages, value = TRUE)
+  if (length(e)) e[1] else paste0("exit status ", r$status, ", no error line")
+}
 md_escape <- function(x) gsub("|", "\\|", x, fixed = TRUE)
 clip <- function(x, n = 140) ifelse(nchar(x) > n, paste0(substr(x, 1, n), "..."), x)
 
@@ -161,7 +165,7 @@ for (h in headers[!is.na(found)]) {
     row <- list(header = h, mode = m, ok = r$ok, lines = length(r$text),
                 warnings = sum(grepl("warning", r$messages)),
                 errors_pp = if (r$ok) 0L else sum(grepl("error", r$messages)),
-                first_error = if (r$ok) "" else grep("error", r$messages, value = TRUE)[1])
+                first_error = if (r$ok) "" else first_err(r))
     if (!is.null(tab)) {
       tgt <- is_target(tab$file)
       row$rows_target <- sum(tgt)
@@ -245,7 +249,10 @@ for (h in headers[!is.na(found)]) {
       dadd("#### ", h, ": ", m, " **failed**")
       dadd("")
       dadd("```")
-      for (e in head(grep("error", r$messages, value = TRUE), 8)) dadd(e)
+      dadd("exit status ", r$status)
+      e <- grep("error", r$messages, value = TRUE)
+      if (!length(e)) e <- c("(no error line; the last messages:)", tail(r$messages, 6))
+      for (x in head(e, 8)) dadd(x)
       dadd("```")
       dadd("")
     }

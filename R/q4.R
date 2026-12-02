@@ -66,7 +66,7 @@ run_pp <- function(cmd, args, header) {
   writeLines(sprintf("#include <%s>", header), src)
   status <- suppressWarnings(system2(cmd, shQuote(c(args, src)),
                                      stdout = out, stderr = err))
-  list(ok = identical(as.integer(status), 0L),
+  list(ok = identical(as.integer(status), 0L), status = as.integer(status),
        text = if (file.exists(out)) readLines(out, warn = FALSE) else "",
        messages = if (file.exists(err)) readLines(err, warn = FALSE) else "")
 }
