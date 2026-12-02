@@ -12,6 +12,9 @@ SEXP spike_loop(SEXP, SEXP);
 SEXP spike_closure_add(SEXP, SEXP);
 SEXP spike_qsort(SEXP, SEXP, SEXP);
 SEXP spike_i128(void);
+SEXP spike_uniffi_open(SEXP);
+SEXP spike_uniffi_meta(SEXP, SEXP, SEXP);
+SEXP spike_uniffi_call(SEXP, SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef calls[] = {
     {"spike_info", (DL_FUNC)&spike_info, 0},
@@ -22,6 +25,9 @@ static const R_CallMethodDef calls[] = {
     {"spike_closure_add", (DL_FUNC)&spike_closure_add, 2},
     {"spike_qsort", (DL_FUNC)&spike_qsort, 3},
     {"spike_i128", (DL_FUNC)&spike_i128, 0},
+    {"spike_uniffi_open", (DL_FUNC)&spike_uniffi_open, 1},
+    {"spike_uniffi_meta", (DL_FUNC)&spike_uniffi_meta, 3},
+    {"spike_uniffi_call", (DL_FUNC)&spike_uniffi_call, 5},
     {NULL, NULL, 0}};
 
 void attribute_visible R_init_zuffispike(DllInfo *dll) {

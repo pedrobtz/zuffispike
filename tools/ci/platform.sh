@@ -85,6 +85,34 @@ if [ "$inst" = 0 ]; then
     } >> "$out"
   fi
 
+  echo "::group::UniFFI fixture (Q5)"
+  cargo_v=$(cargo --version 2>/dev/null || echo none)
+  rustc_v=$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')
+  fixture=not built
+  if [ "$cargo_v" != none ]; then
+    if (cd tools/uniffi-fixture && cargo build --release --locked) 2>&1 | tee "$tmp/cargo.log" | tail -5; then
+      for f in libzuffi_fixture.so libzuffi_fixture.dylib zuffi_fixture.dll; do
+        p="tools/uniffi-fixture/target/release/$f"
+        [ -f "$p" ] && lib="$here/$p"
+      done
+      if [ -n "${lib:-}" ]; then
+        command -v cygpath >/dev/null && lib=$(cygpath -m "$lib")
+        export ZUFFISPIKE_UNIFFI_LIB="$lib"
+        fixture=built
+      fi
+    else
+      fixture="**build FAILED**"
+    fi
+  fi
+  {
+    echo "### Q5 cargo"
+    echo
+    echo "- cargo: \`$cargo_v\`, host \`${rustc_v:-none}\`"
+    echo "- fixture crate: $fixture"
+    echo
+  } >> "$out"
+  echo "::endgroup::"
+
   echo "::group::Tests"
   "$Rscript" -e 'testthat::test_local(stop_on_failure = FALSE)' 2>&1 | tail -40 | tee "$tmp/tests.log"
   echo "::endgroup::"

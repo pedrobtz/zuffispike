@@ -1,0 +1,19 @@
+# Fixture crate for spike question 5: a UniFFI 0.33 library that R calls
+# by hand through libffi, with no generated bindings.
+[package]
+name = "zuffi_fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[[bin]]
+# Generates other languages' bindings, used only to read the FFI
+# signatures and checksums UniFFI expects (the Swift C header).
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+
+[dependencies]
+uniffi = { version = "=0.33.0", features = ["cli"] }
