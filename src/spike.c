@@ -174,7 +174,7 @@ SEXP spike_qsort(SEXP x, SEXP fun, SEXP env) {
 }
 
 /* Question 7: __int128 by value, as arguments and result. */
-#ifdef __SIZEOF_INT128__
+#if defined(__SIZEOF_INT128__) && defined(FFI_TARGET_HAS_INT128)
 static void hex128(char *buf, size_t n, fx_int128 v) {
   fx_uint128 u = (fx_uint128)v;
   snprintf(buf, n, "%016llx%016llx", (unsigned long long)(u >> 64),

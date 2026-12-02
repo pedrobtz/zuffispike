@@ -48,7 +48,10 @@ echo "::endgroup::"
 
 if [ "$inst" = 0 ]; then
   echo "::group::Symbols (Q2)"
-  so=$("$Rscript" -e 'cat(list.files(system.file("libs", package = "zuffispike"), pattern = "[.](so|dll)$", full.names = TRUE, recursive = TRUE)[1])')
+  # No "|" in the R code: on Windows, Rscript -e goes through cmd, which
+  # takes it for a pipe.
+  ext=so; [ "$os" = windows ] && ext=dll
+  so=$("$Rscript" -e "cat(list.files(system.file('libs', package = 'zuffispike'), pattern = '[.]$ext\$', full.names = TRUE, recursive = TRUE)[1])")
   if [ -n "$so" ] && command -v nm >/dev/null; then
     flagged=$(nm -u "$so" 2>/dev/null | awk '{print $NF}' | grep -E '^_?_?(exit|_exit|abort|printf|puts|putchar|vprintf|stderr|stdout|__stderrp|__stdoutp|__acrt_iob_func|rand|srand|__assert_rtn|__assert_fail|_assert)$' | sort -u | tr '\n' ' ')
     if [ "$os" = windows ]; then
