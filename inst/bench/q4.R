@@ -114,22 +114,54 @@ for (h in headers[!is.na(found)]) {
     c2mir = spike_c2mir_pp(h, c(stage, sys_dirs), tool = tool),
     `c2mir+G` = spike_c2mir_pp(h, c(stage, sys_dirs), gnuc, tool = tool)
   )
+  # A run that fails on a missing header is retried with an empty stub
+  # for each header c2mir cannot open, to see what else stands in the way
+  # (on Windows, gcc's own x86intrin.h, which zuffi could ship as a stub).
+  for (m in c("c2mir", "c2mir+G")) {
+    if (runs[[m]]$ok) next
+    stubs <- file.path(tempdir(), paste0("q4stubs-", m))
+    unlink(stubs, recursive = TRUE)
+    dir.create(stubs)
+    made <- character()
+    r <- runs[[m]]
+    for (k in 1:10) {
+      miss <- unique(sub(".*error in opening file ([^ ]+).*", "\\1",
+                         grep("error in opening file", r$messages, value = TRUE)))
+      miss <- setdiff(miss, made)
+      if (!length(miss)) break
+      for (f in miss) {
+        dir.create(dirname(file.path(stubs, f)), showWarnings = FALSE, recursive = TRUE)
+        writeLines("/* empty stub (spike Q4) */", file.path(stubs, f))
+      }
+      made <- c(made, miss)
+      r <- spike_c2mir_pp(h, c(stage, sys_dirs, stubs), if (m == "c2mir+G") gnuc else character(), tool = tool)
+      if (r$ok) break
+    }
+    if (length(made)) {
+      runs[[paste0(m, ", empty stubs for ", paste(made, collapse = " "))]] <- r
+    }
+  }
   bare <- spike_c2mir_pp(h, stage, tool = tool)
   base <- sub("[.]h$", "", h)
   for (m in names(runs)) {
-    writeLines(runs[[m]]$text, file.path(details, paste0(base, ".", m, ".i")))
-    writeLines(runs[[m]]$messages, file.path(details, paste0(base, ".", m, ".log")))
+    writeLines(runs[[m]]$text, file.path(details, paste0(base, ".", gsub("[^A-Za-z0-9+.-]", "_", m), ".i")))
+    writeLines(runs[[m]]$messages, file.path(details, paste0(base, ".", gsub("[^A-Za-z0-9+.-]", "_", m), ".log")))
   }
   tabs <- lapply(runs, function(r) if (r$ok) spike_decl_table(r$text) else NULL)
   cc_tab <- tabs$cc
-  cc_packed <- if (is.null(cc_tab)) character() else
-    cc_tab$name[cc_tab$kind %in% c("struct", "union") & grepl("@packed|pack\\(", cc_tab$type)]
+  layout_re <- "@packed|@aligned(\\([^)]*\\))?|pack\\([^)]*\\)"
+  layout <- function(t) vapply(regmatches(t, gregexpr(layout_re, t)),
+                               function(x) paste(sort(x), collapse = " "), "")
+  su <- function(t) t[t$kind %in% c("struct", "union"), , drop = FALSE]
+  cc_su <- if (is.null(cc_tab)) NULL else su(cc_tab)
+  cc_packed <- if (is.null(cc_su)) character() else cc_su$name[nzchar(layout(cc_su$type))]
   for (m in names(runs)) {
     r <- runs[[m]]
     tab <- tabs[[m]]
     row <- list(header = h, mode = m, ok = r$ok, lines = length(r$text),
                 warnings = sum(grepl("warning", r$messages)),
-                errors_pp = if (r$ok) 0L else sum(grepl("error", r$messages)))
+                errors_pp = if (r$ok) 0L else sum(grepl("error", r$messages)),
+                first_error = if (r$ok) "" else grep("error", r$messages, value = TRUE)[1])
     if (!is.null(tab)) {
       tgt <- is_target(tab$file)
       row$rows_target <- sum(tgt)
@@ -147,9 +179,11 @@ for (h in headers[!is.na(found)]) {
         row$diff_system_real <- sum(!dt & !d$same_resolved)
         row$only_cc <- sum(!dt & is.na(d$b))
         row$only_c2mir <- sum(!dt & is.na(d$a))
-        mine_packed <- tab$name[tab$kind %in% c("struct", "union") & grepl("@packed|pack\\(", tab$type)]
-        lost <- setdiff(cc_packed, mine_packed)
-        lost <- lost[lost %in% tab$name[tab$kind %in% c("struct", "union")]]
+        # Structs whose packed, aligned or #pragma pack cc keeps and this
+        # run loses (the check of §4.3 looks for packed only).
+        my_su <- su(tab)
+        both <- intersect(cc_packed, my_su$name)
+        lost <- both[layout(cc_su$type[match(both, cc_su$name)]) != layout(my_su$type[match(both, my_su$name)])]
         row$unpacked <- length(lost)
         row$lost <- lost
         # Is each firing a true positive: does cc pack a struct of that file?
@@ -197,7 +231,7 @@ for (h in headers[!is.na(found)]) {
                    md_escape(clip(sreal$a[k], 90)), "` | `", md_escape(clip(sreal$b[k], 90)), "` |")
             }
           }
-          if (length(lost)) dadd("- structs cc packs and ", m, " does not: ", paste0("`", lost, "`", collapse = ", "))
+          if (length(lost)) dadd("- structs whose packed/aligned/pack cc keeps and ", m, " loses: ", paste0("`", lost, "`", collapse = ", "))
           if (length(fired)) dadd("- packed check (§4.3) fires on: ", paste0("`", basename(fired), "`", collapse = ", "))
           if (length(attr(tab, "errors"))) {
             dadd("- parse errors: ", length(attr(tab, "errors")))
@@ -225,7 +259,7 @@ for (h in headers[!is.na(found)]) {
 }
 
 g <- function(x, k) if (is.null(x[[k]])) "" else format(x[[k]])
-add("| header | run | through | lines | warnings | rows (lib / sys) | parse errors | diffs vs cc, lib (real) | diffs vs cc, sys (real) | packed check fires (true) | structs left unpacked (missed by check) |")
+add("| header | run | through | lines | warnings | rows (lib / sys) | parse errors | diffs vs cc, lib (real) | diffs vs cc, sys (real) | packed check fires (true) | layout attributes lost (missed by check) |")
 add("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 for (s in summ) {
   add("| ", s$header, " | ", s$mode, " | ", if (isTRUE(s$ok)) "yes" else "**no**",
@@ -236,14 +270,15 @@ for (s in summ) {
       if (!is.null(s$diff_system)) paste0(s$diff_system, " (", s$diff_system_real, ")") else "", " | ",
       if (!is.null(s$packed_fired)) paste0(s$packed_fired, if (!is.null(s$fired_true)) paste0(" (", s$fired_true, ")")) else "", " | ",
       if (!is.null(s$unpacked)) paste0(s$unpacked, " (", s$missed, ")") else "", " |")
-  if (!is.null(s$first_error) && nzchar(s$first_error %||% "")) {
+  if (!is.null(s$first_error) && !is.na(s$first_error) && nzchar(s$first_error)) {
     add("|  | first error | `", md_escape(clip(s$first_error, 160)), "` | | | | | | | | |")
   }
 }
 add("")
 add("\"real\": still different after replacing typedef names by what they name. ",
-    "\"true\": files where cc packs a struct. \"missed\": files of structs left unpacked ",
-    "where the check did not fire.")
+    "\"true\": files where cc packs a struct. \"layout attributes lost\": structs whose ",
+    "packed, aligned or #pragma pack cc keeps and c2mir loses; \"missed\": their files where ",
+    "the check did not fire.")
 add("")
 lines <- c(lines, diff_lines)
 writeLines(lines, out)
