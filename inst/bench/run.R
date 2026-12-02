@@ -76,4 +76,39 @@ if (is.list(q7)) {
 }
 add("")
 
+add("### Q5 UniFFI by hand")
+add("")
+lib_path <- Sys.getenv("ZUFFISPIKE_UNIFFI_LIB")
+if (!nzchar(lib_path)) {
+  add("- not run: no fixture library on this leg")
+} else {
+  ns_ <- "zuffi_fixture"
+  call <- function(fn, args, ret) {
+    try_msg(spike_uniffi_call(lib, ns_, fn, args, ret))
+  }
+  lib <- try_msg(spike_uniffi_open(lib_path))
+  meta <- try_msg(spike_uniffi_meta(lib, ns_, "greet"))
+  greet <- call("greet", list(charToRaw("R")), "rb")
+  text <- call("check_text",
+               list(charToRaw(enc2utf8("h\u00e9llo, w\u00f6rld \U0001F980"))),
+               "i8")
+  div <- call("checked_div", list(1L, 0L), "i32")
+  pan <- call("panics", list(charToRaw("from R")), "i32")
+  verdict <- function(ok) if (isTRUE(ok)) "pass" else "**fail**"
+  add("- contract version ", format(meta$contract_version),
+      ", checksum of `greet` ", format(meta$checksums[[1]]))
+  add("- `RustBuffer` in and out by value: ",
+      verdict(identical(rawToChar(greet$value), "Hello, R!")))
+  add("- non-ASCII bytes as Rust received them: ",
+      verdict(identical(text$value, 1L)))
+  add("- typed error through `RustCallStatus`: ",
+      verdict(identical(div$code, 1L) &&
+                identical(readBin(div$error, "integer", size = 4,
+                                  endian = "big"), 1L)))
+  add("- panic caught, message returned: ",
+      verdict(identical(pan$code, 2L) &&
+                identical(rawToChar(pan$error), "from R")))
+}
+add("")
+
 writeLines(lines, out)

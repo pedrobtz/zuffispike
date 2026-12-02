@@ -8,9 +8,11 @@ pull request #1, commit `7965175`: R-CMD-check (r-actions
 46865390754) and containers (the r-devel images, same script; run
 46865390315). Each leg's raw report is in its job summary.
 
-Questions 1, 2, 3, 6 and 7 are answered. **Still open: question 4
-(`c2mir` preprocessing) and question 5 (UniFFI by hand)**, in later pull
-requests; the decision waits for them.
+Questions 1, 2, 3, 5, 6 and 7 are answered. Question 5 ran on pull
+request #3, commit `6799d5d` (R-CMD-check run 46890714971, platforms
+run 46890714978, containers run 46890714849). **Still open: question 4
+(`c2mir` preprocessing)**, in a later pull request; the decision waits
+for it.
 
 ## Legs
 
@@ -115,6 +117,59 @@ against `sort()`.
   a condition on any host of R, not on zuffi.
 - Not verified: SELinux in enforcing mode.
 
+## Q5. UniFFI from R, by hand
+
+**Yes, on every leg with cargo.** `tools/uniffi-fixture` is a UniFFI
+0.33.0 crate. `src/uniffi.c` loads it with `dlopen` or `LoadLibrary`
+and calls every function through `ffi_call`, `rustbuffer_from_bytes` and
+`rustbuffer_free` included. The wire bytes are written by hand in R
+(`tests/testthat/helper-uniffi.R`), with no generated bindings.
+
+| check | oracle | result |
+| --- | --- | --- |
+| contract version 33, five checksums | the values UniFFI's generated Swift bindings check at load | pass |
+| `String` in, `String` out: `RustBuffer` by value both ways, returned buffer freed | expected text | pass |
+| non-ASCII text, including a 4-byte character | the Rust side compares what it received | pass |
+| `Vec<i32>` in the serialised format, empty included | `sum()` in R | pass |
+| typed error: code 1, variant numbered from 1 | the enum's declaration order | pass |
+| panic: code 2, message in the error buffer; library usable afterwards | the message sent | pass |
+
+| leg | cargo | Q5 |
+| --- | --- | --- |
+| macOS arm64 | 1.100.0 | pass |
+| macOS x86-64 | 1.98.0 | pass |
+| macOS arm64, M1 local | 1.97.1 | pass, in `Rscript` and R.app |
+| macOS x86-64, local | 1.88.0 | pass |
+| Windows x86-64 | 1.100.0, `x86_64-pc-windows-msvc` | pass |
+| Linux x86-64 and aarch64 | 1.100.0 | pass |
+| r-devel containers | none | not run |
+
+- **Every GitHub-hosted runner has cargo; the r-devel images do not.**
+  zuffi's UniFFI fixture tests skip without cargo, and CRAN's machines
+  must be assumed to have none (design §8 already says so).
+- **Windows**: an MSVC-built Rust DLL loads into Rtools-built R and
+  passes; nothing crosses the C runtime boundary, because Rust frees its
+  own buffers.
+- **R.app** (hardened runtime) loads the locally built dylib, which
+  carries only the linker's ad hoc signature, because R is signed with
+  `disable-library-validation`.
+- **Toolchain**: UniFFI 0.33.0's latest dependencies need rustc 1.91
+  (`cargo-platform` 0.3.3). The fixture's `Cargo.lock` was resolved with
+  `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback` and builds on
+  1.88.
+
+Findings for zuffi's Stages 5 and 6:
+
+- Rust's default panic hook prints the panic to stderr before UniFFI
+  catches it, outside R's console. The runtime cannot silence a crate's
+  hook; the condition zuffi raises carries the message anyway.
+- `NA_integer_` is `INT32_MIN`'s bit pattern, so an unchecked `i32`
+  argument hands NA to Rust as a valid integer. The runtime must refuse
+  NA (D5). The spike passes it through on purpose to reach `Overflow`.
+- A long jump out of an R allocation between a Rust call and the
+  matching `rustbuffer_free` leaks the buffer. The spike accepts the
+  leak; the runtime must copy and free before anything can jump.
+
 ## Q6. Call overhead, `double f(double)`
 
 Median of five runs, ns per call. C loop: 10⁷ calls inside one `.Call`.
@@ -153,11 +208,13 @@ Per the decision table, `__int128` by value is refused on Windows.
 
 ## Decision
 
-Pending questions 4 and 5. From questions 1, 2, 3, 6 and 7 alone:
+Pending question 4. From questions 1, 2, 3, 5, 6 and 7:
 
 - **Q1, Q2**: first row, with the findings above as zuffi Stage 2 work:
   the two patches, the `abort` remap for C and assembly, `src/asm/`, and
   a Windows `.def` file.
 - **Q3**: callbacks ship on every platform.
+- **Q5**: the Rust path stays: Stages 5 and 6 go ahead as designed,
+  with tests that need cargo skipped where it is missing.
 - **Q6**: design §9's first two rows are met with plain `ffi_call()`.
 - **Q7**: `__int128` by value refused on Windows.

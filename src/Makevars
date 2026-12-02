@@ -12,7 +12,7 @@ LIBFFI = libffi/src/prep_cif.o libffi/src/types.o libffi/src/raw_api.o \
   target_x86_64.o target_x86_win64.o target_aarch64.o \
   asm/x86_unix64.o asm/x86_win64.o asm/aarch64.o
 
-OBJECTS = init.o spike.o fixture.o $(LIBFFI)
+OBJECTS = init.o spike.o fixture.o uniffi.o $(LIBFFI)
 
 # The first rule is make's default target: keep it the shared object.
 all: $(SHLIB)

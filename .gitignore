@@ -50,3 +50,6 @@ po/*~
 # Claude Code local settings
 .claude/settings.local.json
 spike-results.md
+
+# cargo output of the UniFFI fixture crate
+tools/uniffi-fixture/target/
