@@ -46,6 +46,11 @@ for f in $FILES; do
   cp "$up/$f" "$dst/$f"
 done
 echo "$VERSION" > "$dst/VERSION"
+# Local patches, each with its reason in its header (zuffi design §4.8).
+for p in "$here"/tools/patches/*.patch; do
+  [ -e "$p" ] || continue
+  patch -s -d "$dst" -p1 < "$p"
+done
 (cd "$dst" && shasum -a 256 $FILES) > "$here/tools/libffi.sha256"
 
 cfg="$here/src/libffi-config"

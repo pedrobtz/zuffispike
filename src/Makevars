@@ -1,7 +1,9 @@
 # libffi built from checked-in configuration headers and explicit rules,
 # with no configure step (zuffi design §4.8; spike question 1). R has no
 # suffix rule for .S, hence the three rules below; the .S files sit in
-# src/asm/ because R CMD check warns about .S at the top of src/.
+# src/asm/ because R CMD check warns about .S at the top of src/. They get
+# the preprocessor flags and PIC, not CFLAGS: -pedantic and -std are C
+# options, and gcc's preprocessor then rejects libffi's assembly macros.
 PKG_CPPFLAGS = -Ilibffi-config -Ilibffi/include
 PKG_CFLAGS = $(C_VISIBILITY)
 
@@ -16,8 +18,8 @@ OBJECTS = init.o spike.o fixture.o $(LIBFFI)
 all: $(SHLIB)
 
 asm/x86_unix64.o: asm/x86_unix64.S
-	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c asm/x86_unix64.S -o $@
+	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c asm/x86_unix64.S -o $@
 asm/x86_win64.o: asm/x86_win64.S
-	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c asm/x86_win64.S -o $@
+	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c asm/x86_win64.S -o $@
 asm/aarch64.o: asm/aarch64.S
-	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c asm/aarch64.S -o $@
+	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c asm/aarch64.S -o $@

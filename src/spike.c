@@ -175,8 +175,8 @@ SEXP spike_qsort(SEXP x, SEXP fun, SEXP env) {
 
 /* Question 7: __int128 by value, as arguments and result. */
 #ifdef __SIZEOF_INT128__
-static void hex128(char *buf, size_t n, __int128 v) {
-  unsigned __int128 u = (unsigned __int128)v;
+static void hex128(char *buf, size_t n, fx_int128 v) {
+  fx_uint128 u = (fx_uint128)v;
   snprintf(buf, n, "%016llx%016llx", (unsigned long long)(u >> 64),
            (unsigned long long)(u & 0xffffffffffffffffULL));
 }
@@ -194,9 +194,9 @@ SEXP spike_i128(void) {
       ffi_prep_cif(&cif, FFI_DEFAULT_ABI, 4, &ffi_type_sint128, args);
   if (st != FFI_OK) return Rf_mkString("ffi_prep_cif refused the signature");
   int a = -3;
-  __int128 b = ((__int128)1 << 100) + 12345, d = -((__int128)1 << 70) + 7;
+  fx_int128 b = ((fx_int128)1 << 100) + 12345, d = -((fx_int128)1 << 70) + 7;
   double c = 2.5;
-  __int128 want = fx_i128(a, b, c, d), got = 0;
+  fx_int128 want = fx_i128(a, b, c, d), got = 0;
   void *av[4] = {&a, &b, &c, &d};
   ffi_call(&cif, FFI_FN(fx_i128), &got, av);
   char w[40], g[40];

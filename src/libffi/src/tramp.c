@@ -449,7 +449,7 @@ tramp_table_map (struct tramp_table *table)
       (void) munmap (addr, tramp_globals.map_size * 2);
       return 0;
     }
-  table->parm_table = table->code_table + tramp_globals.map_size;
+  table->parm_table = (char *) table->code_table + tramp_globals.map_size;
   return 1;
 }
 
